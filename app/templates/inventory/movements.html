@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Stock Movements — {{ product.name }}{% endblock %}
+{% block page_title %}Stock Movements — {{ product.name }}{% endblock %}
+
+{% block content %}
+<div class="mb-4 flex items-center gap-4">
+  <div class="bg-white rounded-xl shadow p-4">
+    <div class="text-xs text-gray-500">Current Stock</div>
+    <div class="text-2xl font-bold text-primary-700">{{ inv.quantity_on_hand if inv else 0 }} {{ product.unit }}</div>
+  </div>
+  <a href="/inventory/adjust/{{ product.id }}" class="bg-orange-500 text-white px-4 py-2 rounded-lg text-sm hover:bg-orange-600">Adjust Stock</a>
+</div>
+
+<div class="bg-white rounded-xl shadow overflow-hidden">
+  <table class="w-full text-sm">
+    <thead class="bg-gray-50 text-xs text-gray-500 uppercase">
+      <tr>
+        <th class="px-4 py-3 text-left">Date</th>
+        <th class="px-4 py-3 text-left">Type</th>
+        <th class="px-4 py-3 text-right">Quantity</th>
+        <th class="px-4 py-3 text-left">Reference</th>
+        <th class="px-4 py-3 text-left">Notes</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-gray-50">
+      {% for m in movements %}
+      <tr class="hover:bg-gray-50">
+        <td class="px-4 py-2.5 text-gray-500 text-xs">{{ m.created_at.strftime('%d %b %Y %H:%M') }}</td>
+        <td class="px-4 py-2.5">
+          <span class="px-2 py-0.5 rounded-full text-xs
+            {% if m.movement_type == 'purchase' %}bg-green-100 text-green-700
+            {% elif m.movement_type == 'sale' %}bg-red-100 text-red-700
+            {% elif m.movement_type == 'return' %}bg-blue-100 text-blue-700
+            {% else %}bg-gray-100 text-gray-600{% endif %}">
+            {{ m.movement_type }}
+          </span>
+        </td>
+        <td class="px-4 py-2.5 text-right font-mono font-semibold {% if m.quantity > 0 %}text-green-600{% else %}text-red-500{% endif %}">
+          {{ '+' if m.quantity > 0 else '' }}{{ m.quantity }}
+        </td>
+        <td class="px-4 py-2.5 text-gray-500 text-xs">{{ m.reference_id or '—' }}</td>
+        <td class="px-4 py-2.5 text-gray-600 text-xs">{{ m.notes or '—' }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5" class="text-center text-gray-400 py-8">No movements recorded</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block page_title %}Settings{% endblock %}
+
+{% block content %}
+{% if flash_success %}
+<div class="mb-4 p-3 bg-green-100 border border-green-300 text-green-800 rounded text-sm">✅ {{ flash_success }}</div>
+{% endif %}
+
+<div class="grid grid-cols-2 gap-6">
+
+  <!-- Shop settings -->
+  <div class="bg-white rounded-xl shadow p-6">
+    <h2 class="font-bold text-gray-700 mb-4">🏪 Shop Information</h2>
+    <form method="post" action="/settings/shop" class="space-y-3">
+      {% for key, label in [
+        ('shop_name','Shop Name'),
+        ('shop_address','Address'),
+        ('shop_phone','Phone'),
+        ('shop_gstin','GSTIN'),
+        ('currency_symbol','Currency Symbol'),
+        ('receipt_footer','Receipt Footer Text'),
+        ('bill_prefix','Bill Prefix (e.g. INV)'),
+      ] %}
+      <div>
+        <label class="block text-xs font-medium text-gray-600 mb-1">{{ label }}</label>
+        <input name="{{ key }}" value="{{ settings.get(key, '') }}"
+               class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400">
+      </div>
+      {% endfor %}
+      <button type="submit" class="bg-primary-600 text-white px-5 py-2 rounded-lg text-sm font-semibold hover:bg-primary-700">
+        Save Settings
+      </button>
+    </form>
+  </div>
+
+  <div class="space-y-6">
+
+    <!-- Backup / restore -->
+    <div class="bg-white rounded-xl shadow p-6">
+      <h2 class="font-bold text-gray-700 mb-4">💾 Backup & Restore</h2>
+      <div class="space-y-3">
+        <a href="/settings/backup"
+           class="block w-full bg-blue-600 hover:bg-blue-700 text-white text-center py-2 rounded-lg text-sm font-semibold">
+          ⬇️ Download Backup (.db)
+        </a>
+        <form method="post" action="/settings/restore" enctype="multipart/form-data">
+          <label class="block text-xs text-gray-600 mb-1">Restore from backup:</label>
+          <div class="flex gap-2">
+            <input type="file" name="backup_file" accept=".db" required class="text-xs flex-1">
+            <button type="submit"
+                    onclick="return confirm('This will REPLACE all current data. Are you sure?')"
+                    class="bg-red-600 text-white px-3 py-1.5 rounded-lg text-sm hover:bg-red-700 whitespace-nowrap">
+              Restore
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- User management -->
+    <div class="bg-white rounded-xl shadow p-6">
+      <h2 class="font-bold text-gray-700 mb-4">👤 User Management</h2>
+
+      <!-- Existing users -->
+      <table class="w-full text-sm mb-4">
+        <thead class="text-xs text-gray-500 border-b">
+          <tr>
+            <th class="py-1 text-left">Username</th>
+            <th class="py-1 text-left">Role</th>
+            <th class="py-1 text-center">Active</th>
+            <th class="py-1"></th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-50">
+          {% for u in users %}
+          <tr>
+            <td class="py-2 font-medium">{{ u.username }}</td>
+            <td class="py-2 text-gray-500">{{ u.role }}</td>
+            <td class="py-2 text-center">
+              <form method="post" action="/settings/users/{{ u.id }}/toggle" class="inline">
+                <button type="submit" class="text-xs {% if u.is_active %}text-green-600{% else %}text-red-500{% endif %}">
+                  {{ '✅' if u.is_active else '❌' }}
+                </button>
+              </form>
+            </td>
+            <td class="py-2 text-right">
+              <form method="post" action="/settings/users/{{ u.id }}/reset-password"
+                    onsubmit="const pw=prompt('New password for '+{{ u.username|tojson }}+':'); if(!pw) return false; this.new_password.value=pw;"
+                    class="inline">
+                <input type="hidden" name="new_password" value="">
+                <button type="submit" class="text-xs text-primary-600 hover:text-primary-800">Reset pw</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+
+      <!-- Add user -->
+      <details class="mt-2">
+        <summary class="text-sm text-primary-600 cursor-pointer hover:text-primary-800">+ Add New User</summary>
+        <form method="post" action="/settings/users/new" class="mt-3 space-y-2">
+          <input name="username" placeholder="Username" required
+                 class="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none">
+          <input name="password" type="password" placeholder="Password" required minlength="6"
+                 class="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none">
+          <select name="role" class="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none">
+            <option value="cashier">Cashier</option>
+            <option value="admin">Admin</option>
+          </select>
+          <button type="submit" class="w-full bg-primary-600 text-white py-2 rounded-lg text-sm font-semibold hover:bg-primary-700">
+            Create User
+          </button>
+        </form>
+      </details>
+    </div>
+
+  </div>
+</div>
+{% endblock %}

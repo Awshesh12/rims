@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Sales Report{% endblock %}
+{% block page_title %}Sales Report{% endblock %}
+{% block header_actions %}
+<a href="/reports/sales/csv?date_from={{ date_from }}&date_to={{ date_to }}"
+   class="bg-green-600 text-white text-sm px-4 py-1.5 rounded-lg hover:bg-green-700">Export CSV</a>
+{% endblock %}
+{% block content %}
+<form method="get" class="bg-white rounded-xl shadow p-4 mb-4 flex gap-3 items-end">
+  <div>
+    <label class="block text-xs text-gray-500 mb-1">Period</label>
+    <select name="period" onchange="this.form.submit()"
+            class="border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none">
+      {% for val, label in [('today','Today'),('week','This Week'),('month','This Month'),('year','This Year')] %}
+      <option value="{{ val }}" {% if val == period %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div>
+    <label class="block text-xs text-gray-500 mb-1">From</label>
+    <input name="date_from" type="date" value="{{ date_from }}" class="border border-gray-300 rounded-lg px-3 py-1.5 text-sm">
+  </div>
+  <div>
+    <label class="block text-xs text-gray-500 mb-1">To</label>
+    <input name="date_to" type="date" value="{{ date_to }}" class="border border-gray-300 rounded-lg px-3 py-1.5 text-sm">
+  </div>
+  <button type="submit" class="bg-primary-600 text-white px-4 py-1.5 rounded-lg text-sm">Apply</button>
+</form>
+
+<!-- Summary cards -->
+<div class="grid grid-cols-4 gap-4 mb-4">
+  <div class="bg-white rounded-xl shadow p-4">
+    <div class="text-xs text-gray-500">Total Revenue</div>
+    <div class="text-xl font-bold text-primary-700">{{ currency }}{{ "%.2f"|format(total_revenue) }}</div>
+  </div>
+  <div class="bg-white rounded-xl shadow p-4">
+    <div class="text-xs text-gray-500">Bills Count</div>
+    <div class="text-xl font-bold text-gray-700">{{ total_count }}</div>
+  </div>
+  <div class="bg-white rounded-xl shadow p-4">
+    <div class="text-xs text-gray-500">GST Collected</div>
+    <div class="text-xl font-bold text-orange-600">{{ currency }}{{ "%.2f"|format(total_tax) }}</div>
+  </div>
+  <div class="bg-white rounded-xl shadow p-4">
+    <div class="text-xs text-gray-500">Total Discounts</div>
+    <div class="text-xl font-bold text-red-500">{{ currency }}{{ "%.2f"|format(total_discount) }}</div>
+  </div>
+</div>
+
+<div class="bg-white rounded-xl shadow overflow-hidden">
+  <table class="w-full text-sm">
+    <thead class="bg-gray-50 text-xs text-gray-500 uppercase">
+      <tr>
+        <th class="px-4 py-3 text-left">Date</th>
+        <th class="px-3 py-3 text-right">Bills</th>
+        <th class="px-3 py-3 text-right">Revenue</th>
+        <th class="px-3 py-3 text-right">Tax</th>
+        <th class="px-3 py-3 text-right">Discount</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-gray-50">
+      {% for row in daily %}
+      <tr class="hover:bg-gray-50">
+        <td class="px-4 py-2.5">{{ row.day }}</td>
+        <td class="px-3 py-2.5 text-right">{{ row.count }}</td>
+        <td class="px-3 py-2.5 text-right font-semibold">{{ currency }}{{ "%.2f"|format(row.total or 0) }}</td>
+        <td class="px-3 py-2.5 text-right text-orange-600">{{ currency }}{{ "%.2f"|format(row.tax or 0) }}</td>
+        <td class="px-3 py-2.5 text-right text-red-500">{{ currency }}{{ "%.2f"|format(row.discount or 0) }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5" class="text-center text-gray-400 py-8">No sales in this period</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

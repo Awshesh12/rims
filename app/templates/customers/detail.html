@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}{{ customer.name }}{% endblock %}
+{% block page_title %}Customer — {{ customer.name }}{% endblock %}
+{% block header_actions %}
+<a href="/customers/{{ customer.id }}/edit" class="bg-primary-600 text-white text-sm px-4 py-1.5 rounded-lg hover:bg-primary-700">Edit</a>
+{% endblock %}
+{% block content %}
+<div class="grid grid-cols-3 gap-4">
+  <div class="bg-white rounded-xl shadow p-5 text-sm space-y-2">
+    <div class="font-bold text-lg mb-2">{{ customer.name }}</div>
+    <div><span class="text-gray-500">Phone:</span> {{ customer.phone or '—' }}</div>
+    <div><span class="text-gray-500">Email:</span> {{ customer.email or '—' }}</div>
+    <div><span class="text-gray-500">Address:</span> {{ customer.address or '—' }}</div>
+    <div class="pt-2 border-t"><span class="text-gray-500">Loyalty Points:</span>
+      <span class="font-bold text-yellow-600 text-lg ml-1">{{ customer.loyalty_points }}</span>
+    </div>
+  </div>
+  <div class="col-span-2 bg-white rounded-xl shadow overflow-hidden">
+    <div class="px-4 py-3 border-b font-semibold text-gray-700">Purchase History</div>
+    <table class="w-full text-sm">
+      <thead class="bg-gray-50 text-xs text-gray-500 uppercase">
+        <tr>
+          <th class="px-4 py-2 text-left">Bill No</th>
+          <th class="px-3 py-2 text-left">Date</th>
+          <th class="px-3 py-2 text-right">Total</th>
+          <th class="px-3 py-2 text-left">Payment</th>
+          <th class="px-3 py-2"></th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-gray-50">
+        {% for s in sales %}
+        <tr class="hover:bg-gray-50">
+          <td class="px-4 py-2 font-mono text-primary-700">{{ s.bill_no }}</td>
+          <td class="px-3 py-2 text-gray-500 text-xs">{{ s.sale_date.strftime('%d %b %Y') }}</td>
+          <td class="px-3 py-2 text-right font-semibold">₹{{ "%.2f"|format(s.grand_total) }}</td>
+          <td class="px-3 py-2 text-gray-500">{{ s.payment_method }}</td>
+          <td class="px-3 py-2"><a href="/sales/{{ s.id }}" class="text-primary-600 text-xs">View</a></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="text-center text-gray-400 py-6">No purchases yet</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

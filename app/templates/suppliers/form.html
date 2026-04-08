@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit' if supplier else 'New' }} Supplier{% endblock %}
+{% block page_title %}{{ 'Edit' if supplier else 'New' }} Supplier{% endblock %}
+{% block content %}
+<div class="max-w-lg">
+  <form method="post" action="{{ '/suppliers/' + supplier.id|string + '/edit' if supplier else '/suppliers/new' }}"
+        class="bg-white rounded-xl shadow p-6 space-y-4">
+    <div>
+      <label class="block text-sm font-medium text-gray-700 mb-1">Company Name *</label>
+      <input name="name" required value="{{ supplier.name if supplier else '' }}"
+             class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400">
+    </div>
+    <div>
+      <label class="block text-sm font-medium text-gray-700 mb-1">Contact Person</label>
+      <input name="contact" value="{{ supplier.contact if supplier and supplier.contact else '' }}"
+             class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400">
+    </div>
+    <div>
+      <label class="block text-sm font-medium text-gray-700 mb-1">Phone</label>
+      <input name="phone" value="{{ supplier.phone if supplier and supplier.phone else '' }}"
+             class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400">
+    </div>
+    <div>
+      <label class="block text-sm font-medium text-gray-700 mb-1">Email</label>
+      <input name="email" value="{{ supplier.email if supplier and supplier.email else '' }}"
+             class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400">
+    </div>
+    <div>
+      <label class="block text-sm font-medium text-gray-700 mb-1">Address</label>
+      <input name="address" value="{{ supplier.address if supplier and supplier.address else '' }}"
+             class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400">
+    </div>
+    <div>
+      <label class="block text-sm font-medium text-gray-700 mb-1">GSTIN</label>
+      <input name="gstin" value="{{ supplier.gstin if supplier and supplier.gstin else '' }}"
+             class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400">
+    </div>
+    <div class="flex gap-3 pt-2">
+      <button type="submit" class="bg-primary-600 hover:bg-primary-700 text-white font-semibold px-6 py-2 rounded-lg">
+        {{ 'Update' if supplier else 'Create' }}
+      </button>
+      <a href="{{ '/suppliers/' + supplier.id|string if supplier else '/suppliers/' }}"
+         class="px-6 py-2 border border-gray-300 rounded-lg text-sm text-gray-600">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,557 @@
+{% extends "base.html" %}
+{% block title %}POS — Billing{% endblock %}
+{% block page_title %}Point of Sale{% endblock %}
+
+{% block head %}
+<style>
+  /* POS-specific overrides */
+  #cart-items td { padding: 4px 6px; }
+  .cart-row:hover { background: #f0f9ff; }
+  .qty-input { width: 60px; text-align: center; }
+  .price-input { width: 80px; text-align: right; }
+  #scan-input { font-size: 1.1rem; }
+  .method-btn.active { @apply ring-2 ring-offset-1 ring-primary-500; }
+</style>
+{% endblock %}
+
+{% block header_actions %}
+  <span class="text-xs text-gray-400">F2 = Scan | F4 = Checkout | Esc = Clear</span>
+{% endblock %}
+
+{% block content %}
+<div class="flex gap-4 h-full" style="min-height: calc(100vh - 110px)">
+
+  <!-- LEFT: Product search & scan -->
+  <div class="w-72 flex-shrink-0 space-y-3">
+
+    <!-- Barcode scan field -->
+    <div class="bg-white rounded-xl shadow p-3">
+      <label class="block text-xs font-semibold text-gray-500 mb-1">SCAN BARCODE (F2)</label>
+      <div class="flex gap-2">
+        <input id="scan-input" type="text" placeholder="Scan or type barcode…"
+               class="flex-1 border border-primary-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 bg-primary-50"
+               autocomplete="off" autofocus>
+        <button onclick="doScan()" class="bg-primary-600 text-white px-3 py-2 rounded-lg text-sm hover:bg-primary-700">Go</button>
+      </div>
+      <div id="scan-error" class="text-red-500 text-xs mt-1 hidden"></div>
+    </div>
+
+    <!-- Text search -->
+    <div class="bg-white rounded-xl shadow p-3">
+      <label class="block text-xs font-semibold text-gray-500 mb-1">SEARCH PRODUCT</label>
+      <input id="search-input" type="text" placeholder="Name or SKU…"
+             class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400"
+             oninput="searchProducts(this.value)" autocomplete="off">
+      <div id="search-results" class="mt-2 space-y-1 max-h-60 overflow-y-auto"></div>
+    </div>
+
+    <!-- Customer selection -->
+    <div class="bg-white rounded-xl shadow p-3">
+      <label class="block text-xs font-semibold text-gray-500 mb-1">CUSTOMER</label>
+      <input id="customer-search" type="text" placeholder="Search by name/phone…"
+             class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400"
+             oninput="searchCustomers(this.value)" autocomplete="off">
+      <div id="customer-results" class="mt-1 space-y-1 max-h-32 overflow-y-auto text-sm"></div>
+      <div id="selected-customer" class="mt-2 hidden">
+        <div class="flex items-center justify-between bg-primary-50 rounded-lg px-2 py-1.5 text-sm">
+          <span id="selected-customer-name" class="font-medium text-primary-800"></span>
+          <button onclick="clearCustomer()" class="text-gray-400 hover:text-red-500 text-xs">✕</button>
+        </div>
+      </div>
+      <div id="walkin-label" class="mt-2 text-xs text-gray-400">Walk-in customer</div>
+    </div>
+
+    <!-- Payment method -->
+    <div class="bg-white rounded-xl shadow p-3">
+      <label class="block text-xs font-semibold text-gray-500 mb-2">PAYMENT METHOD</label>
+      <div class="grid grid-cols-2 gap-2">
+        {% for method, label in [('cash','💵 Cash'),('card','💳 Card'),('upi','📱 UPI'),('credit','📋 Credit')] %}
+        <button onclick="setPayment('{{ method }}')"
+                id="pay-{{ method }}"
+                class="py-2 px-2 text-sm rounded-lg border border-gray-200 hover:bg-primary-50 transition-colors
+                       {% if method == 'cash' %}bg-primary-100 border-primary-400 font-semibold{% endif %}">
+          {{ label }}
+        </button>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Discount -->
+    <div class="bg-white rounded-xl shadow p-3">
+      <label class="block text-xs font-semibold text-gray-500 mb-1">BILL DISCOUNT (₹)</label>
+      <input id="bill-discount" type="number" value="0" min="0" step="0.01"
+             class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none"
+             oninput="recalcTotals()">
+    </div>
+
+  </div>
+
+  <!-- RIGHT: Cart + totals -->
+  <div class="flex-1 flex flex-col gap-3">
+
+    <!-- Cart table -->
+    <div class="bg-white rounded-xl shadow flex-1 overflow-hidden flex flex-col">
+      <div class="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
+        <h2 class="font-semibold text-gray-700">Cart</h2>
+        <button onclick="clearCart()" class="text-xs text-red-500 hover:text-red-700">Clear all</button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto">
+        <table class="w-full text-sm">
+          <thead class="bg-gray-50 sticky top-0 text-xs text-gray-500 uppercase">
+            <tr>
+              <th class="px-3 py-2 text-left">Product</th>
+              <th class="px-2 py-2 text-center">Qty</th>
+              <th class="px-2 py-2 text-right">Price</th>
+              <th class="px-2 py-2 text-right">Disc</th>
+              <th class="px-2 py-2 text-right">Total</th>
+              <th class="px-2 py-2"></th>
+            </tr>
+          </thead>
+          <tbody id="cart-items">
+            <tr id="empty-cart-row">
+              <td colspan="6" class="text-center text-gray-400 py-12">
+                <div class="text-3xl mb-2">🛒</div>
+                <div>Scan a product to start</div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Totals + checkout -->
+    <div class="bg-white rounded-xl shadow p-4">
+      <div class="grid grid-cols-2 gap-4">
+        <!-- Totals -->
+        <div class="space-y-1.5 text-sm">
+          <div class="flex justify-between text-gray-600">
+            <span>Subtotal</span>
+            <span id="subtotal-display">₹0.00</span>
+          </div>
+          <div class="flex justify-between text-gray-600">
+            <span>Discount</span>
+            <span id="discount-display" class="text-red-500">-₹0.00</span>
+          </div>
+          <div class="flex justify-between text-gray-600">
+            <span>Tax (GST)</span>
+            <span id="tax-display">₹0.00</span>
+          </div>
+          <div class="flex justify-between font-bold text-lg border-t pt-2">
+            <span>TOTAL</span>
+            <span id="total-display" class="text-primary-700">₹0.00</span>
+          </div>
+        </div>
+
+        <!-- Cash tendered -->
+        <div class="space-y-2">
+          <div>
+            <label class="text-xs text-gray-500 font-semibold">AMOUNT TENDERED (₹)</label>
+            <input id="amount-tendered" type="number" value="0" min="0" step="1"
+                   class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm mt-1 focus:outline-none focus:ring-2 focus:ring-primary-400"
+                   oninput="updateChange()">
+          </div>
+          <div class="flex justify-between text-sm font-medium">
+            <span class="text-gray-600">Change</span>
+            <span id="change-display" class="text-green-600">₹0.00</span>
+          </div>
+          <button id="checkout-btn" onclick="completeSale()"
+                  class="w-full bg-green-600 hover:bg-green-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-bold py-3 rounded-xl text-lg transition-colors"
+                  disabled>
+            ✅ Complete Sale (F4)
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Success Modal -->
+<div id="success-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+  <div class="bg-white rounded-2xl shadow-2xl p-8 max-w-sm w-full text-center">
+    <div class="text-5xl mb-3">✅</div>
+    <h2 class="text-2xl font-bold text-green-700 mb-1">Sale Complete!</h2>
+    <div id="modal-bill-no" class="text-gray-500 text-sm mb-1"></div>
+    <div id="modal-total" class="text-3xl font-bold text-primary-700 my-3"></div>
+    <div id="modal-change" class="text-green-600 font-semibold mb-4"></div>
+    <div class="flex gap-3">
+      <button id="print-btn" onclick="printReceipt()"
+              class="flex-1 bg-primary-600 hover:bg-primary-700 text-white py-2 rounded-lg font-semibold">
+        🖨️ Print Receipt
+      </button>
+      <button onclick="newSale()"
+              class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 py-2 rounded-lg font-semibold">
+        New Sale
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Low stock warning toast -->
+<div id="lowstock-toast" class="fixed bottom-4 right-4 bg-yellow-100 border border-yellow-400 text-yellow-800 px-4 py-3 rounded-xl shadow-lg text-sm hidden z-40">
+  ⚠️ <span id="lowstock-msg"></span>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const CURRENCY = '₹';
+let cart = [];  // [{id, name, sku, barcode, quantity, selling_price, mrp, discount, tax_rate, unit, stock}]
+let selectedCustomerId = null;
+let selectedPaymentMethod = 'cash';
+let lastSaleId = null;
+let searchTimer = null;
+let customerTimer = null;
+
+// ─── Keyboard shortcuts ───────────────────────────────────────────────────
+document.addEventListener('keydown', e => {
+  if (e.key === 'F2') { e.preventDefault(); document.getElementById('scan-input').focus(); }
+  if (e.key === 'F4') { e.preventDefault(); completeSale(); }
+  if (e.key === 'Escape') {
+    document.getElementById('search-results').innerHTML = '';
+    document.getElementById('customer-results').innerHTML = '';
+  }
+});
+
+// ─── Scan ─────────────────────────────────────────────────────────────────
+const scanInput = document.getElementById('scan-input');
+scanInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); doScan(); }
+});
+
+async function doScan() {
+  const val = scanInput.value.trim();
+  if (!val) return;
+  scanInput.value = '';
+  const errEl = document.getElementById('scan-error');
+  errEl.classList.add('hidden');
+
+  try {
+    const res = await fetch(`/pos/lookup?barcode=${encodeURIComponent(val)}`);
+    if (!res.ok) {
+      const data = await res.json();
+      errEl.textContent = data.error || 'Not found';
+      errEl.classList.remove('hidden');
+      setTimeout(() => errEl.classList.add('hidden'), 3000);
+      return;
+    }
+    const product = await res.json();
+    addToCart(product);
+  } catch (e) {
+    errEl.textContent = 'Network error';
+    errEl.classList.remove('hidden');
+  }
+}
+
+// ─── Product search ───────────────────────────────────────────────────────
+function searchProducts(q) {
+  clearTimeout(searchTimer);
+  if (q.length < 2) { document.getElementById('search-results').innerHTML = ''; return; }
+  searchTimer = setTimeout(async () => {
+    const res = await fetch(`/pos/search?q=${encodeURIComponent(q)}`);
+    const products = await res.json();
+    const container = document.getElementById('search-results');
+    if (!products.length) {
+      container.innerHTML = '<div class="text-xs text-gray-400 p-1">No results</div>';
+      return;
+    }
+    container.innerHTML = products.map(p => `
+      <div class="flex items-center justify-between p-2 hover:bg-primary-50 rounded-lg cursor-pointer border border-transparent hover:border-primary-200 transition-colors"
+           onclick="addToCart(${JSON.stringify(p).replace(/"/g, '&quot;')})">
+        <div>
+          <div class="font-medium text-sm">${p.name}</div>
+          <div class="text-xs text-gray-400">${p.sku} ${p.low_stock ? '⚠️ Low stock' : ''}</div>
+        </div>
+        <div class="text-sm font-semibold text-primary-700">${CURRENCY}${p.selling_price.toFixed(2)}</div>
+      </div>
+    `).join('');
+  }, 200);
+}
+
+// ─── Customer search ──────────────────────────────────────────────────────
+function searchCustomers(q) {
+  clearTimeout(customerTimer);
+  if (q.length < 2) { document.getElementById('customer-results').innerHTML = ''; return; }
+  customerTimer = setTimeout(async () => {
+    const res = await fetch(`/customers/search?q=${encodeURIComponent(q)}`);
+    const customers = await res.json();
+    const container = document.getElementById('customer-results');
+    container.innerHTML = customers.map(c => `
+      <div class="flex items-center justify-between p-1.5 hover:bg-primary-50 rounded cursor-pointer text-sm"
+           onclick="selectCustomer(${c.id}, '${c.name.replace(/'/g,"\\'")}')" >
+        <span>${c.name}</span>
+        <span class="text-gray-400 text-xs">${c.phone}</span>
+      </div>
+    `).join('') || '<div class="text-xs text-gray-400 p-1">No results</div>';
+  }, 200);
+}
+
+function selectCustomer(id, name) {
+  selectedCustomerId = id;
+  document.getElementById('selected-customer-name').textContent = name;
+  document.getElementById('selected-customer').classList.remove('hidden');
+  document.getElementById('walkin-label').classList.add('hidden');
+  document.getElementById('customer-search').value = '';
+  document.getElementById('customer-results').innerHTML = '';
+}
+
+function clearCustomer() {
+  selectedCustomerId = null;
+  document.getElementById('selected-customer').classList.add('hidden');
+  document.getElementById('walkin-label').classList.remove('hidden');
+}
+
+// ─── Payment method ───────────────────────────────────────────────────────
+function setPayment(method) {
+  selectedPaymentMethod = method;
+  ['cash','card','upi','credit'].forEach(m => {
+    const btn = document.getElementById(`pay-${m}`);
+    if (m === method) {
+      btn.classList.add('bg-primary-100','border-primary-400','font-semibold');
+      btn.classList.remove('border-gray-200');
+    } else {
+      btn.classList.remove('bg-primary-100','border-primary-400','font-semibold');
+      btn.classList.add('border-gray-200');
+    }
+  });
+}
+
+// ─── Cart ─────────────────────────────────────────────────────────────────
+function addToCart(product) {
+  document.getElementById('search-results').innerHTML = '';
+  document.getElementById('search-input').value = '';
+
+  const existing = cart.find(i => i.id === product.id);
+  if (existing) {
+    existing.quantity += 1;
+    existing.stock = product.stock; // refresh
+  } else {
+    cart.push({
+      id: product.id,
+      name: product.name,
+      sku: product.sku,
+      barcode: product.barcode,
+      quantity: 1,
+      selling_price: product.selling_price,
+      mrp: product.mrp,
+      discount: 0,
+      tax_rate: product.tax_rate,
+      unit: product.unit,
+      stock: product.stock,
+      low_stock: product.low_stock,
+    });
+  }
+
+  if (product.low_stock) {
+    showLowStockWarning(product.name, product.stock);
+  }
+
+  renderCart();
+  recalcTotals();
+  scanInput.focus();
+}
+
+function removeFromCart(idx) {
+  cart.splice(idx, 1);
+  renderCart();
+  recalcTotals();
+}
+
+function updateQty(idx, val) {
+  const qty = parseFloat(val) || 0;
+  if (qty <= 0) { removeFromCart(idx); return; }
+  cart[idx].quantity = qty;
+  recalcTotals();
+  renderCartRowTotal(idx);
+}
+
+function updateDiscount(idx, val) {
+  cart[idx].discount = parseFloat(val) || 0;
+  recalcTotals();
+  renderCartRowTotal(idx);
+}
+
+function renderCartRowTotal(idx) {
+  const item = cart[idx];
+  const total = item.quantity * (item.selling_price - item.discount);
+  const el = document.getElementById(`row-total-${idx}`);
+  if (el) el.textContent = CURRENCY + total.toFixed(2);
+}
+
+function renderCart() {
+  const tbody = document.getElementById('cart-items');
+  const emptyRow = document.getElementById('empty-cart-row');
+
+  if (!cart.length) {
+    tbody.innerHTML = `
+      <tr id="empty-cart-row">
+        <td colspan="6" class="text-center text-gray-400 py-12">
+          <div class="text-3xl mb-2">🛒</div>
+          <div>Scan a product to start</div>
+        </td>
+      </tr>`;
+    document.getElementById('checkout-btn').disabled = true;
+    return;
+  }
+
+  tbody.innerHTML = cart.map((item, idx) => {
+    const lineTotal = item.quantity * (item.selling_price - item.discount);
+    return `
+      <tr class="cart-row border-b border-gray-50">
+        <td class="px-3 py-2">
+          <div class="font-medium text-sm leading-tight">${item.name}</div>
+          <div class="text-xs text-gray-400">${item.sku}${item.low_stock ? ' <span class="text-yellow-600">⚠️ Low</span>' : ''}</div>
+        </td>
+        <td class="px-2 py-1 text-center">
+          <input type="number" value="${item.quantity}" min="0.001" step="1"
+                 class="qty-input border border-gray-200 rounded px-1 py-0.5 text-sm focus:outline-none focus:ring-1 focus:ring-primary-400"
+                 onchange="updateQty(${idx}, this.value)">
+        </td>
+        <td class="px-2 py-1 text-right text-sm">${CURRENCY}${item.selling_price.toFixed(2)}</td>
+        <td class="px-2 py-1 text-right">
+          <input type="number" value="${item.discount}" min="0" step="0.5"
+                 class="price-input border border-gray-200 rounded px-1 py-0.5 text-sm focus:outline-none focus:ring-1 focus:ring-primary-400"
+                 onchange="updateDiscount(${idx}, this.value)">
+        </td>
+        <td id="row-total-${idx}" class="px-2 py-1 text-right text-sm font-semibold">${CURRENCY}${lineTotal.toFixed(2)}</td>
+        <td class="px-2 py-1 text-center">
+          <button onclick="removeFromCart(${idx})" class="text-red-400 hover:text-red-600 text-xs">✕</button>
+        </td>
+      </tr>`;
+  }).join('');
+
+  document.getElementById('checkout-btn').disabled = false;
+}
+
+function clearCart() {
+  if (cart.length && !confirm('Clear the cart?')) return;
+  cart = [];
+  selectedCustomerId = null;
+  document.getElementById('selected-customer').classList.add('hidden');
+  document.getElementById('walkin-label').classList.remove('hidden');
+  document.getElementById('bill-discount').value = 0;
+  renderCart();
+  recalcTotals();
+}
+
+// ─── Totals ───────────────────────────────────────────────────────────────
+function recalcTotals() {
+  let subtotal = 0;
+  let tax = 0;
+  for (const item of cart) {
+    const lineTotal = item.quantity * (item.selling_price - item.discount);
+    subtotal += lineTotal;
+    // Tax-inclusive: extract tax portion
+    tax += lineTotal * item.tax_rate / (100 + item.tax_rate);
+  }
+  const billDiscount = parseFloat(document.getElementById('bill-discount').value) || 0;
+  const grandTotal = Math.max(0, subtotal - billDiscount);
+
+  document.getElementById('subtotal-display').textContent = CURRENCY + subtotal.toFixed(2);
+  document.getElementById('discount-display').textContent = '-' + CURRENCY + billDiscount.toFixed(2);
+  document.getElementById('tax-display').textContent = CURRENCY + tax.toFixed(2);
+  document.getElementById('total-display').textContent = CURRENCY + grandTotal.toFixed(2);
+
+  updateChange();
+}
+
+function updateChange() {
+  const totalEl = document.getElementById('total-display').textContent;
+  const total = parseFloat(totalEl.replace(CURRENCY, '')) || 0;
+  const tendered = parseFloat(document.getElementById('amount-tendered').value) || 0;
+  const change = Math.max(0, tendered - total);
+  document.getElementById('change-display').textContent = CURRENCY + change.toFixed(2);
+}
+
+// ─── Complete sale ────────────────────────────────────────────────────────
+async function completeSale() {
+  if (!cart.length) return;
+  const btn = document.getElementById('checkout-btn');
+  btn.disabled = true;
+  btn.textContent = 'Processing…';
+
+  const billDiscount = parseFloat(document.getElementById('bill-discount').value) || 0;
+  const tendered = parseFloat(document.getElementById('amount-tendered').value) || 0;
+  const totalText = document.getElementById('total-display').textContent;
+  const grandTotal = parseFloat(totalText.replace(CURRENCY, '')) || 0;
+
+  const payload = {
+    items: cart.map(i => ({
+      id: i.id,
+      quantity: i.quantity,
+      selling_price: i.selling_price,
+      mrp: i.mrp,
+      discount: i.discount,
+      tax_rate: i.tax_rate,
+    })),
+    customer_id: selectedCustomerId,
+    payment_method: selectedPaymentMethod,
+    discount: billDiscount,
+    amount_paid: tendered > 0 ? tendered : grandTotal,
+    notes: '',
+  };
+
+  try {
+    const res = await fetch('/pos/complete', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+
+    if (!res.ok) {
+      alert(data.error || 'Sale failed');
+      btn.disabled = false;
+      btn.textContent = '✅ Complete Sale (F4)';
+      return;
+    }
+
+    lastSaleId = data.sale_id;
+    const change = Math.max(0, (tendered || grandTotal) - data.grand_total);
+
+    document.getElementById('modal-bill-no').textContent = `Invoice: ${data.bill_no}`;
+    document.getElementById('modal-total').textContent = CURRENCY + data.grand_total.toFixed(2);
+    document.getElementById('modal-change').textContent = change > 0 ? `Change: ${CURRENCY}${change.toFixed(2)}` : '';
+    document.getElementById('success-modal').classList.remove('hidden');
+
+  } catch (e) {
+    alert('Network error. Please try again.');
+    btn.disabled = false;
+    btn.textContent = '✅ Complete Sale (F4)';
+  }
+}
+
+function printReceipt() {
+  if (lastSaleId) {
+    window.open(`/sales/${lastSaleId}/receipt`, '_blank');
+  }
+}
+
+function newSale() {
+  document.getElementById('success-modal').classList.add('hidden');
+  cart = [];
+  selectedCustomerId = null;
+  lastSaleId = null;
+  document.getElementById('selected-customer').classList.add('hidden');
+  document.getElementById('walkin-label').classList.remove('hidden');
+  document.getElementById('bill-discount').value = 0;
+  document.getElementById('amount-tendered').value = 0;
+  setPayment('cash');
+  renderCart();
+  recalcTotals();
+  scanInput.focus();
+}
+
+function showLowStockWarning(name, stock) {
+  document.getElementById('lowstock-msg').textContent = `${name}: only ${stock} left in stock`;
+  const toast = document.getElementById('lowstock-toast');
+  toast.classList.remove('hidden');
+  setTimeout(() => toast.classList.add('hidden'), 4000);
+}
+
+// Init
+recalcTotals();
+setTimeout(() => scanInput.focus(), 100);
+</script>
+{% endblock %}

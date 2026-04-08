@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Purchases{% endblock %}
+{% block page_title %}Purchase Orders{% endblock %}
+
+{% block header_actions %}
+{% if user.role == 'admin' %}
+<a href="/purchases/new" class="bg-primary-600 text-white text-sm px-4 py-1.5 rounded-lg hover:bg-primary-700">+ New Purchase</a>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+<form method="get" class="bg-white rounded-xl shadow p-4 mb-4 flex gap-3 items-end">
+  <div>
+    <label class="block text-xs text-gray-500 mb-1">Supplier</label>
+    <select name="supplier_id" class="border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none">
+      <option value="0">All Suppliers</option>
+      {% for s in suppliers %}
+      <option value="{{ s.id }}" {% if s.id == supplier_id %}selected{% endif %}>{{ s.name }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div>
+    <label class="block text-xs text-gray-500 mb-1">From</label>
+    <input name="date_from" type="date" value="{{ date_from }}"
+           class="border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none">
+  </div>
+  <div>
+    <label class="block text-xs text-gray-500 mb-1">To</label>
+    <input name="date_to" type="date" value="{{ date_to }}"
+           class="border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none">
+  </div>
+  <button type="submit" class="bg-primary-600 text-white px-4 py-1.5 rounded-lg text-sm">Filter</button>
+</form>
+
+<div class="bg-white rounded-xl shadow overflow-hidden">
+  <table class="w-full text-sm">
+    <thead class="bg-gray-50 text-xs text-gray-500 uppercase">
+      <tr>
+        <th class="px-4 py-3 text-left">#</th>
+        <th class="px-3 py-3 text-left">Date</th>
+        <th class="px-3 py-3 text-left">Supplier</th>
+        <th class="px-3 py-3 text-left">Invoice</th>
+        <th class="px-3 py-3 text-right">Total</th>
+        <th class="px-3 py-3 text-center">Payment</th>
+        <th class="px-3 py-3"></th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-gray-50">
+      {% for p in purchases %}
+      <tr class="hover:bg-gray-50">
+        <td class="px-4 py-2.5 font-semibold text-primary-700">GRN-{{ p.id }}</td>
+        <td class="px-3 py-2.5 text-gray-500 text-xs">{{ p.purchase_date.strftime('%d %b %Y') }}</td>
+        <td class="px-3 py-2.5">{{ p.supplier.name if p.supplier else 'Unknown' }}</td>
+        <td class="px-3 py-2.5 font-mono text-xs text-gray-500">{{ p.invoice_no or '—' }}</td>
+        <td class="px-3 py-2.5 text-right font-semibold">₹{{ "%.2f"|format(p.grand_total) }}</td>
+        <td class="px-3 py-2.5 text-center">
+          <span class="px-2 py-0.5 rounded-full text-xs
+            {% if p.payment_status == 'paid' %}bg-green-100 text-green-700
+            {% elif p.payment_status == 'unpaid' %}bg-red-100 text-red-700
+            {% else %}bg-yellow-100 text-yellow-700{% endif %}">
+            {{ p.payment_status }}
+          </span>
+        </td>
+        <td class="px-3 py-2.5 text-right">
+          <a href="/purchases/{{ p.id }}" class="text-primary-600 hover:text-primary-800 text-xs">View</a>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7" class="text-center text-gray-400 py-8">No purchases found</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

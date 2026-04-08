@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<!-- KPI cards -->
+<div class="grid grid-cols-4 gap-4 mb-6">
+  <div class="bg-white rounded-xl shadow p-4">
+    <div class="text-xs text-gray-500 font-semibold mb-1">TODAY'S SALES</div>
+    <div class="text-2xl font-bold text-primary-700">{{ currency }}{{ "%.2f"|format(today_total) }}</div>
+    <div class="text-xs text-gray-400 mt-1">{{ today_count }} bills</div>
+  </div>
+  <div class="bg-white rounded-xl shadow p-4">
+    <div class="text-xs text-gray-500 font-semibold mb-1">THIS MONTH</div>
+    <div class="text-2xl font-bold text-green-600">{{ currency }}{{ "%.2f"|format(month_total) }}</div>
+    <div class="text-xs text-gray-400 mt-1">{{ month_count }} bills</div>
+  </div>
+  <div class="bg-white rounded-xl shadow p-4">
+    <div class="text-xs text-gray-500 font-semibold mb-1">LOW STOCK ITEMS</div>
+    <div class="text-2xl font-bold {% if low_stock_count > 0 %}text-red-600{% else %}text-green-600{% endif %}">
+      {{ low_stock_count }}
+    </div>
+    <div class="text-xs text-gray-400 mt-1">
+      <a href="/inventory/?low_stock_only=true" class="text-primary-600 hover:underline">View all →</a>
+    </div>
+  </div>
+  <div class="bg-white rounded-xl shadow p-4">
+    <div class="text-xs text-gray-500 font-semibold mb-1">INVENTORY VALUE</div>
+    <div class="text-2xl font-bold text-gray-700">{{ currency }}{{ "%.2f"|format(inv_value) }}</div>
+    <div class="text-xs text-gray-400 mt-1">at cost price</div>
+  </div>
+</div>
+
+<div class="grid grid-cols-2 gap-4">
+  <!-- Top products today -->
+  <div class="bg-white rounded-xl shadow">
+    <div class="px-5 py-3 border-b font-semibold text-gray-700">🏆 Top Products Today</div>
+    <div class="p-4">
+      {% if top_products %}
+      <div class="space-y-2">
+        {% for p in top_products %}
+        <div class="flex justify-between items-center text-sm">
+          <span class="text-gray-700">{{ p.name }}</span>
+          <div class="text-right">
+            <div class="font-semibold text-primary-700">{{ currency }}{{ "%.2f"|format(p.revenue or 0) }}</div>
+            <div class="text-xs text-gray-400">{{ "%.0f"|format(p.qty or 0) }} sold</div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="text-gray-400 text-sm text-center py-4">No sales today yet</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Low stock warnings -->
+  <div class="bg-white rounded-xl shadow">
+    <div class="px-5 py-3 border-b font-semibold text-gray-700">⚠️ Low Stock Alerts</div>
+    <div class="p-4">
+      {% if low_stock_items %}
+      <div class="space-y-2">
+        {% for p, inv in low_stock_items %}
+        <div class="flex justify-between items-center text-sm">
+          <span class="text-gray-700">{{ p.name }}</span>
+          <div class="text-right">
+            <div class="font-bold text-red-600">{{ inv.quantity_on_hand }} {{ p.unit }}</div>
+            <div class="text-xs text-gray-400">threshold: {{ p.low_stock_threshold }}</div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      <a href="/inventory/?low_stock_only=true" class="block mt-3 text-xs text-primary-600 hover:underline text-center">
+        View all low stock →
+      </a>
+      {% else %}
+      <div class="text-green-600 text-sm text-center py-4">✅ All products sufficiently stocked</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Recent sales -->
+<div class="bg-white rounded-xl shadow mt-4">
+  <div class="px-5 py-3 border-b font-semibold text-gray-700 flex justify-between items-center">
+    <span>🧾 Recent Sales</span>
+    <a href="/sales/" class="text-xs text-primary-600 hover:text-primary-800">View all →</a>
+  </div>
+  <table class="w-full text-sm">
+    <thead class="bg-gray-50 text-xs text-gray-500 uppercase">
+      <tr>
+        <th class="px-4 py-2 text-left">Bill</th>
+        <th class="px-3 py-2 text-left">Time</th>
+        <th class="px-3 py-2 text-left">Customer</th>
+        <th class="px-3 py-2 text-left">Payment</th>
+        <th class="px-3 py-2 text-right">Total</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-gray-50">
+      {% for s in recent_sales %}
+      <tr class="hover:bg-gray-50">
+        <td class="px-4 py-2 font-mono text-primary-700">
+          <a href="/sales/{{ s.id }}">{{ s.bill_no }}</a>
+        </td>
+        <td class="px-3 py-2 text-gray-500 text-xs">{{ s.sale_date.strftime('%H:%M') }}</td>
+        <td class="px-3 py-2">{{ s.customer.name if s.customer else 'Walk-in' }}</td>
+        <td class="px-3 py-2"><span class="px-2 py-0.5 bg-gray-100 rounded text-xs">{{ s.payment_method }}</span></td>
+        <td class="px-3 py-2 text-right font-semibold">{{ currency }}{{ "%.2f"|format(s.grand_total) }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5" class="text-center text-gray-400 py-6">No sales yet today</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<!-- Quick links -->
+<div class="mt-4 grid grid-cols-4 gap-3">
+  <a href="/pos" class="bg-primary-600 text-white rounded-xl p-4 text-center hover:bg-primary-700 transition-colors">
+    <div class="text-2xl">🖥️</div>
+    <div class="text-sm font-semibold mt-1">Open POS</div>
+  </a>
+  <a href="/reports/sales" class="bg-white rounded-xl shadow p-4 text-center hover:bg-gray-50 transition-colors">
+    <div class="text-2xl">📊</div>
+    <div class="text-sm font-semibold mt-1 text-gray-700">Sales Report</div>
+  </a>
+  <a href="/reports/profit" class="bg-white rounded-xl shadow p-4 text-center hover:bg-gray-50 transition-colors">
+    <div class="text-2xl">💰</div>
+    <div class="text-sm font-semibold mt-1 text-gray-700">Profit Report</div>
+  </a>
+  <a href="/reports/inventory" class="bg-white rounded-xl shadow p-4 text-center hover:bg-gray-50 transition-colors">
+    <div class="text-2xl">📦</div>
+    <div class="text-sm font-semibold mt-1 text-gray-700">Inventory Report</div>
+  </a>
+</div>
+{% endblock %}
