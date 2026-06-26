@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Profit Report{% endblock %}
+{% block page_title %}Profit Report{% endblock %}
+{% block content %}
+<form method="get" class="bg-white rounded-xl shadow p-4 mb-4 flex gap-3 items-end">
+  <div>
+    <label class="block text-xs text-gray-500 mb-1">Period</label>
+    <select name="period" onchange="this.form.submit()"
+            class="border border-gray-300 rounded-lg px-3 py-1.5 text-sm">
+      {% for val, label in [('today','Today'),('week','This Week'),('month','This Month'),('year','This Year')] %}
+      <option value="{{ val }}" {% if val == period %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div>
+    <label class="block text-xs text-gray-500 mb-1">From</label>
+    <input name="date_from" type="date" value="{{ date_from }}" class="border border-gray-300 rounded-lg px-3 py-1.5 text-sm">
+  </div>
+  <div>
+    <label class="block text-xs text-gray-500 mb-1">To</label>
+    <input name="date_to" type="date" value="{{ date_to }}" class="border border-gray-300 rounded-lg px-3 py-1.5 text-sm">
+  </div>
+  <button type="submit" class="bg-primary-600 text-white px-4 py-1.5 rounded-lg text-sm">Apply</button>
+</form>
+
+<div class="grid grid-cols-3 gap-4 mb-4">
+  <div class="bg-white rounded-xl shadow p-4">
+    <div class="text-xs text-gray-500">Revenue</div>
+    <div class="text-xl font-bold text-primary-700">{{ currency }}{{ "%.2f"|format(total_revenue) }}</div>
+  </div>
+  <div class="bg-white rounded-xl shadow p-4">
+    <div class="text-xs text-gray-500">Cost of Goods</div>
+    <div class="text-xl font-bold text-red-500">{{ currency }}{{ "%.2f"|format(total_cost) }}</div>
+  </div>
+  <div class="bg-white rounded-xl shadow p-4">
+    <div class="text-xs text-gray-500">Gross Profit</div>
+    <div class="text-xl font-bold {% if total_profit >= 0 %}text-green-600{% else %}text-red-600{% endif %}">
+      {{ currency }}{{ "%.2f"|format(total_profit) }}
+    </div>
+    {% if total_revenue > 0 %}
+    <div class="text-xs text-gray-400">{{ "%.1f"|format((total_profit / total_revenue) * 100) }}% margin</div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="bg-white rounded-xl shadow overflow-hidden">
+  <table class="w-full text-sm">
+    <thead class="bg-gray-50 text-xs text-gray-500 uppercase">
+      <tr>
+        <th class="px-4 py-3 text-left">Product</th>
+        <th class="px-3 py-3 text-right">Qty Sold</th>
+        <th class="px-3 py-3 text-right">Revenue</th>
+        <th class="px-3 py-3 text-right">Cost</th>
+        <th class="px-3 py-3 text-right">Profit</th>
+        <th class="px-3 py-3 text-right">Margin %</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-gray-50">
+      {% for r in rows %}
+      {% set profit = (r.revenue or 0) - (r.cost or 0) %}
+      {% set margin = (profit / r.revenue * 100) if r.revenue else 0 %}
+      <tr class="hover:bg-gray-50">
+        <td class="px-4 py-2.5">{{ r.name }}</td>
+        <td class="px-3 py-2.5 text-right">{{ "%.0f"|format(r.qty or 0) }}</td>
+        <td class="px-3 py-2.5 text-right font-semibold">{{ currency }}{{ "%.2f"|format(r.revenue or 0) }}</td>
+        <td class="px-3 py-2.5 text-right text-gray-500">{{ currency }}{{ "%.2f"|format(r.cost or 0) }}</td>
+        <td class="px-3 py-2.5 text-right {% if profit >= 0 %}text-green-600{% else %}text-red-500{% endif %} font-semibold">
+          {{ currency }}{{ "%.2f"|format(profit) }}
+        </td>
+        <td class="px-3 py-2.5 text-right text-gray-500">{{ "%.1f"|format(margin) }}%</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="6" class="text-center text-gray-400 py-8">No sales in this period</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

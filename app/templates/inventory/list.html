@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Inventory{% endblock %}
+{% block page_title %}Inventory{% endblock %}
+
+{% block content %}
+<form method="get" class="bg-white rounded-xl shadow p-4 mb-4 flex gap-3 items-end">
+  <div class="flex-1">
+    <input name="q" value="{{ q }}" placeholder="Search product…"
+           class="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400">
+  </div>
+  <div class="flex items-center gap-2 pb-0.5">
+    <input type="checkbox" name="low_stock_only" id="ls" value="true" {% if low_stock_only %}checked{% endif %} class="rounded">
+    <label for="ls" class="text-sm text-gray-600">Low stock only</label>
+  </div>
+  <button type="submit" class="bg-primary-600 text-white px-4 py-1.5 rounded-lg text-sm">Filter</button>
+  <a href="/inventory/" class="text-sm text-gray-500">Reset</a>
+</form>
+
+<div class="text-xs text-gray-400 mb-2">{{ total }} products</div>
+
+<div class="bg-white rounded-xl shadow overflow-hidden">
+  <table class="w-full text-sm">
+    <thead class="bg-gray-50 text-xs text-gray-500 uppercase">
+      <tr>
+        <th class="px-4 py-3 text-left">Product</th>
+        <th class="px-3 py-3 text-left">SKU</th>
+        <th class="px-3 py-3 text-right">On Hand</th>
+        <th class="px-3 py-3 text-right">Threshold</th>
+        <th class="px-3 py-3 text-center">Status</th>
+        <th class="px-3 py-3 text-right">Value (Cost)</th>
+        <th class="px-3 py-3"></th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-gray-50">
+      {% for p, inv in rows %}
+      {% set stock = inv.quantity_on_hand if inv else 0 %}
+      {% set is_low = stock <= p.low_stock_threshold %}
+      <tr class="hover:bg-gray-50 {% if is_low %}bg-red-50{% endif %}">
+        <td class="px-4 py-2.5 font-medium">{{ p.name }}</td>
+        <td class="px-3 py-2.5 text-gray-500 font-mono text-xs">{{ p.sku }}</td>
+        <td class="px-3 py-2.5 text-right font-bold {% if is_low %}text-red-600{% else %}text-gray-700{% endif %}">
+          {{ stock }} {{ p.unit }}
+        </td>
+        <td class="px-3 py-2.5 text-right text-gray-400">{{ p.low_stock_threshold }}</td>
+        <td class="px-3 py-2.5 text-center">
+          {% if is_low %}
+            <span class="px-2 py-0.5 bg-red-100 text-red-700 rounded-full text-xs font-semibold">⚠️ Low</span>
+          {% else %}
+            <span class="px-2 py-0.5 bg-green-100 text-green-700 rounded-full text-xs">OK</span>
+          {% endif %}
+        </td>
+        <td class="px-3 py-2.5 text-right text-gray-600">₹{{ "%.2f"|format(stock * p.purchase_price) }}</td>
+        <td class="px-3 py-2.5 text-right space-x-2">
+          <a href="/inventory/movements/{{ p.id }}" class="text-primary-600 hover:text-primary-800 text-xs">History</a>
+          {% if user.role == 'admin' %}
+          <a href="/inventory/adjust/{{ p.id }}" class="text-orange-500 hover:text-orange-700 text-xs">Adjust</a>
+          {% endif %}
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7" class="text-center text-gray-400 py-8">No products</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if pages > 1 %}
+<div class="flex justify-center gap-2 mt-4">
+  {% for pg in range(1, pages+1) %}
+  <a href="?page={{ pg }}&q={{ q }}"
+     class="px-3 py-1 text-sm rounded {% if pg == page %}bg-primary-600 text-white{% else %}bg-white text-gray-600 hover:bg-gray-100{% endif %} shadow">{{ pg }}</a>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

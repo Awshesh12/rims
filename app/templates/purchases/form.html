@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+{% block title %}New Purchase{% endblock %}
+{% block page_title %}New Purchase Order{% endblock %}
+
+{% block content %}
+{% if error is defined and error %}
+<div class="mb-4 p-3 bg-red-50 border border-red-300 text-red-700 rounded text-sm">{{ error }}</div>
+{% endif %}
+
+<form method="post" action="/purchases/new" id="purchase-form" class="space-y-4">
+  <input type="hidden" name="items_json" id="items-json" value="[]">
+
+  <!-- Header fields -->
+  <div class="bg-white rounded-xl shadow p-5 grid grid-cols-3 gap-4">
+    <div>
+      <label class="block text-sm font-medium text-gray-700 mb-1">Supplier</label>
+      <select name="supplier_id" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none">
+        <option value="0">— Select Supplier —</option>
+        {% for s in suppliers %}
+        <option value="{{ s.id }}">{{ s.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="block text-sm font-medium text-gray-700 mb-1">Invoice No</label>
+      <input name="invoice_no" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none">
+    </div>
+    <div>
+      <label class="block text-sm font-medium text-gray-700 mb-1">Purchase Date</label>
+      <input name="purchase_date" type="date" value="{{ today }}"
+             class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none">
+    </div>
+    <div>
+      <label class="block text-sm font-medium text-gray-700 mb-1">Payment Status</label>
+      <select name="payment_status" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none">
+        <option value="paid">Paid</option>
+        <option value="unpaid" selected>Unpaid</option>
+        <option value="partial">Partial</option>
+      </select>
+    </div>
+    <div class="col-span-2">
+      <label class="block text-sm font-medium text-gray-700 mb-1">Notes</label>
+      <input name="notes" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none">
+    </div>
+  </div>
+
+  <!-- Add product line -->
+  <div class="bg-white rounded-xl shadow p-5">
+    <h3 class="font-semibold text-gray-700 mb-3">Add Products</h3>
+    <div class="flex gap-3 items-end">
+      <div class="flex-1">
+        <label class="block text-xs text-gray-500 mb-1">Product</label>
+        <select id="line-product" class="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none">
+          <option value="">— Select product —</option>
+          {% for p in products %}
+          <option value="{{ p.id }}" data-price="{{ p.purchase_price }}" data-tax="{{ p.tax_rate }}" data-name="{{ p.name }}">
+            {{ p.name }} ({{ p.sku }})
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="w-24">
+        <label class="block text-xs text-gray-500 mb-1">Qty</label>
+        <input id="line-qty" type="number" step="0.001" min="0.001" value="1"
+               class="w-full border border-gray-300 rounded-lg px-2 py-1.5 text-sm focus:outline-none">
+      </div>
+      <div class="w-28">
+        <label class="block text-xs text-gray-500 mb-1">Unit Price (₹)</label>
+        <input id="line-price" type="number" step="0.01" min="0" value="0"
+               class="w-full border border-gray-300 rounded-lg px-2 py-1.5 text-sm focus:outline-none">
+      </div>
+      <div class="w-20">
+        <label class="block text-xs text-gray-500 mb-1">Tax %</label>
+        <input id="line-tax" type="number" step="0.01" min="0" value="0"
+               class="w-full border border-gray-300 rounded-lg px-2 py-1.5 text-sm focus:outline-none">
+      </div>
+      <button type="button" onclick="addLine()" class="bg-green-600 text-white px-4 py-1.5 rounded-lg text-sm hover:bg-green-700">
+        + Add
+      </button>
+    </div>
+  </div>
+
+  <!-- Cart -->
+  <div class="bg-white rounded-xl shadow overflow-hidden">
+    <table class="w-full text-sm">
+      <thead class="bg-gray-50 text-xs text-gray-500 uppercase">
+        <tr>
+          <th class="px-4 py-2 text-left">Product</th>
+          <th class="px-3 py-2 text-right">Qty</th>
+          <th class="px-3 py-2 text-right">Unit Price</th>
+          <th class="px-3 py-2 text-right">Tax %</th>
+          <th class="px-3 py-2 text-right">Line Total</th>
+          <th class="px-2 py-2"></th>
+        </tr>
+      </thead>
+      <tbody id="purchase-lines">
+        <tr id="empty-row"><td colspan="6" class="text-center text-gray-400 py-6">Add products above</td></tr>
+      </tbody>
+      <tfoot>
+        <tr class="border-t-2 border-gray-200 font-semibold">
+          <td colspan="4" class="px-4 py-2 text-right text-gray-700">Grand Total:</td>
+          <td id="grand-total" class="px-3 py-2 text-right text-primary-700 text-base">₹0.00</td>
+          <td></td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+
+  <div class="flex gap-3">
+    <button type="submit" class="bg-primary-600 hover:bg-primary-700 text-white font-semibold px-6 py-2 rounded-lg">
+      Save Purchase
+    </button>
+    <a href="/purchases/" class="px-6 py-2 border border-gray-300 rounded-lg text-sm text-gray-600 hover:bg-gray-50">Cancel</a>
+  </div>
+</form>
+
+<script>
+let lines = [];
+
+document.getElementById('line-product').addEventListener('change', function() {
+  const opt = this.options[this.selectedIndex];
+  document.getElementById('line-price').value = opt.dataset.price || 0;
+  document.getElementById('line-tax').value = opt.dataset.tax || 0;
+});
+
+function addLine() {
+  const sel = document.getElementById('line-product');
+  const pid = sel.value;
+  if (!pid) return;
+  const name = sel.options[sel.selectedIndex].dataset.name;
+  const qty = parseFloat(document.getElementById('line-qty').value) || 1;
+  const price = parseFloat(document.getElementById('line-price').value) || 0;
+  const tax = parseFloat(document.getElementById('line-tax').value) || 0;
+
+  // Merge if same product
+  const existing = lines.find(l => l.product_id == pid);
+  if (existing) {
+    existing.quantity += qty;
+  } else {
+    lines.push({ product_id: pid, name, quantity: qty, unit_price: price, tax_rate: tax });
+  }
+  renderLines();
+}
+
+function removeLine(idx) {
+  lines.splice(idx, 1);
+  renderLines();
+}
+
+function renderLines() {
+  const tbody = document.getElementById('purchase-lines');
+  document.getElementById('items-json').value = JSON.stringify(lines);
+
+  if (!lines.length) {
+    tbody.innerHTML = '<tr id="empty-row"><td colspan="6" class="text-center text-gray-400 py-6">Add products above</td></tr>';
+    document.getElementById('grand-total').textContent = '₹0.00';
+    return;
+  }
+
+  let grand = 0;
+  tbody.innerHTML = lines.map((l, i) => {
+    const total = l.quantity * l.unit_price;
+    grand += total + total * l.tax_rate / 100;
+    return `
+      <tr class="border-b border-gray-50">
+        <td class="px-4 py-2">${l.name}</td>
+        <td class="px-3 py-2 text-right">${l.quantity}</td>
+        <td class="px-3 py-2 text-right">₹${l.unit_price.toFixed(2)}</td>
+        <td class="px-3 py-2 text-right">${l.tax_rate}%</td>
+        <td class="px-3 py-2 text-right font-semibold">₹${total.toFixed(2)}</td>
+        <td class="px-2 py-2 text-center">
+          <button type="button" onclick="removeLine(${i})" class="text-red-400 hover:text-red-600 text-xs">✕</button>
+        </td>
+      </tr>`;
+  }).join('');
+
+  document.getElementById('grand-total').textContent = '₹' + grand.toFixed(2);
+}
+</script>
+{% endblock %}

@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}{{ supplier.name }}{% endblock %}
+{% block page_title %}Supplier — {{ supplier.name }}{% endblock %}
+{% block header_actions %}
+<a href="/suppliers/{{ supplier.id }}/edit" class="bg-primary-600 text-white text-sm px-4 py-1.5 rounded-lg hover:bg-primary-700">Edit</a>
+<a href="/purchases/new" class="bg-green-600 text-white text-sm px-4 py-1.5 rounded-lg hover:bg-green-700">+ New Purchase</a>
+{% endblock %}
+{% block content %}
+<div class="grid grid-cols-3 gap-4">
+  <div class="bg-white rounded-xl shadow p-5 text-sm space-y-2">
+    <div class="font-bold text-lg mb-2">{{ supplier.name }}</div>
+    <div><span class="text-gray-500">Contact:</span> {{ supplier.contact or '—' }}</div>
+    <div><span class="text-gray-500">Phone:</span> {{ supplier.phone or '—' }}</div>
+    <div><span class="text-gray-500">Email:</span> {{ supplier.email or '—' }}</div>
+    <div><span class="text-gray-500">Address:</span> {{ supplier.address or '—' }}</div>
+    <div><span class="text-gray-500">GSTIN:</span> <span class="font-mono">{{ supplier.gstin or '—' }}</span></div>
+  </div>
+  <div class="col-span-2 bg-white rounded-xl shadow overflow-hidden">
+    <div class="px-4 py-3 border-b font-semibold text-gray-700">Purchase History</div>
+    <table class="w-full text-sm">
+      <thead class="bg-gray-50 text-xs text-gray-500 uppercase">
+        <tr>
+          <th class="px-4 py-2 text-left">GRN</th>
+          <th class="px-3 py-2 text-left">Date</th>
+          <th class="px-3 py-2 text-left">Invoice</th>
+          <th class="px-3 py-2 text-right">Total</th>
+          <th class="px-3 py-2 text-center">Payment</th>
+          <th class="px-3 py-2"></th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-gray-50">
+        {% for p in purchases %}
+        <tr class="hover:bg-gray-50">
+          <td class="px-4 py-2 font-mono text-primary-700">GRN-{{ p.id }}</td>
+          <td class="px-3 py-2 text-gray-500 text-xs">{{ p.purchase_date.strftime('%d %b %Y') }}</td>
+          <td class="px-3 py-2 text-xs text-gray-500">{{ p.invoice_no or '—' }}</td>
+          <td class="px-3 py-2 text-right font-semibold">₹{{ "%.2f"|format(p.grand_total) }}</td>
+          <td class="px-3 py-2 text-center">
+            <span class="px-2 py-0.5 rounded-full text-xs {% if p.payment_status == 'paid' %}bg-green-100 text-green-700{% else %}bg-yellow-100 text-yellow-700{% endif %}">
+              {{ p.payment_status }}
+            </span>
+          </td>
+          <td class="px-3 py-2"><a href="/purchases/{{ p.id }}" class="text-primary-600 text-xs">View</a></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="text-center text-gray-400 py-6">No purchases yet</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

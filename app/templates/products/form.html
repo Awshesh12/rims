@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit' if product else 'New' }} Product{% endblock %}
+{% block page_title %}{{ 'Edit' if product else 'New' }} Product{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl">
+  {% if error %}
+  <div class="mb-4 p-3 bg-red-50 border border-red-300 text-red-700 rounded text-sm">{{ error }}</div>
+  {% endif %}
+
+  <form method="post" action="{{ '/products/' + product.id|string + '/edit' if product else '/products/new' }}"
+        class="bg-white rounded-xl shadow p-6 space-y-5">
+
+    <div class="grid grid-cols-2 gap-4">
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">Product Name *</label>
+        <input name="name" required value="{{ product.name if product else '' }}"
+               class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">SKU *</label>
+        <input name="sku" required value="{{ product.sku if product else suggested_sku }}"
+               class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400 font-mono">
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2 gap-4">
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">Barcode (leave blank to auto-generate)</label>
+        <input name="barcode" value="{{ product.barcode if product and product.barcode else '' }}"
+               class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400 font-mono">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">Category</label>
+        <select name="category_id" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none">
+          <option value="0">— None —</option>
+          {% for cat in categories %}
+          <option value="{{ cat.id }}" {% if product and product.category_id == cat.id %}selected{% endif %}>{{ cat.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div>
+      <label class="block text-sm font-medium text-gray-700 mb-1">Description</label>
+      <textarea name="description" rows="2"
+                class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400">{{ product.description if product and product.description else '' }}</textarea>
+    </div>
+
+    <div class="grid grid-cols-3 gap-4">
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">Unit</label>
+        <select name="unit" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none">
+          {% for u in ['pcs','kg','g','litre','ml','dozen','pack','box'] %}
+          <option value="{{ u }}" {% if product and product.unit == u %}selected{% endif %}>{{ u }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">HSN Code</label>
+        <input name="hsn_code" value="{{ product.hsn_code if product and product.hsn_code else '' }}"
+               class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none font-mono">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">Low Stock Alert At</label>
+        <input name="low_stock_threshold" type="number" min="0"
+               value="{{ product.low_stock_threshold if product else 10 }}"
+               class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none">
+      </div>
+    </div>
+
+    <div class="grid grid-cols-4 gap-4">
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">MRP (₹) *</label>
+        <input name="mrp" type="number" step="0.01" min="0" required
+               value="{{ product.mrp if product else '0' }}"
+               class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">Purchase Price (₹)</label>
+        <input name="purchase_price" type="number" step="0.01" min="0"
+               value="{{ product.purchase_price if product else '0' }}"
+               class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">Selling Price (₹) *</label>
+        <input name="selling_price" type="number" step="0.01" min="0" required
+               value="{{ product.selling_price if product else '0' }}"
+               class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">GST Rate (%)</label>
+        <select name="tax_rate" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none">
+          {% for rate in ['0','5','12','18','28'] %}
+          <option value="{{ rate }}" {% if product and product.tax_rate|string == rate %}selected{% elif not product and rate == '0' %}selected{% endif %}>{{ rate }}%</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    {% if not product %}
+    <div>
+      <label class="block text-sm font-medium text-gray-700 mb-1">Initial Stock Quantity</label>
+      <input name="initial_stock" type="number" step="0.001" min="0" value="0"
+             class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400 max-w-xs">
+    </div>
+    {% endif %}
+
+    {% if product %}
+    <div class="flex items-center gap-2">
+      <input type="checkbox" name="is_active" id="is_active" value="true" {% if product.is_active %}checked{% endif %} class="rounded">
+      <label for="is_active" class="text-sm text-gray-700">Product is active</label>
+    </div>
+    {% endif %}
+
+    <div class="flex gap-3 pt-2">
+      <button type="submit" class="bg-primary-600 hover:bg-primary-700 text-white font-semibold px-6 py-2 rounded-lg">
+        {{ 'Update' if product else 'Create' }} Product
+      </button>
+      <a href="{{ '/products/' + product.id|string if product else '/products/' }}"
+         class="px-6 py-2 border border-gray-300 rounded-lg text-sm text-gray-600 hover:bg-gray-50">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

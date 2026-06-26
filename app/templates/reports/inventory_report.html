@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Inventory Report{% endblock %}
+{% block page_title %}Inventory Valuation Report{% endblock %}
+{% block content %}
+<div class="grid grid-cols-2 gap-4 mb-4">
+  <div class="bg-white rounded-xl shadow p-4">
+    <div class="text-xs text-gray-500">Total Value at Cost</div>
+    <div class="text-xl font-bold text-primary-700">{{ currency }}{{ "%.2f"|format(total_value) }}</div>
+  </div>
+  <div class="bg-white rounded-xl shadow p-4">
+    <div class="text-xs text-gray-500">Total Value at MRP</div>
+    <div class="text-xl font-bold text-green-600">{{ currency }}{{ "%.2f"|format(total_mrp_value) }}</div>
+  </div>
+</div>
+<div class="bg-white rounded-xl shadow overflow-hidden">
+  <table class="w-full text-sm">
+    <thead class="bg-gray-50 text-xs text-gray-500 uppercase">
+      <tr>
+        <th class="px-4 py-3 text-left">Product</th>
+        <th class="px-3 py-3 text-right">Stock</th>
+        <th class="px-3 py-3 text-right">Purchase Price</th>
+        <th class="px-3 py-3 text-right">MRP</th>
+        <th class="px-3 py-3 text-right">Value (Cost)</th>
+        <th class="px-3 py-3 text-right">Value (MRP)</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-gray-50">
+      {% for p, inv in rows %}
+      {% set stock = inv.quantity_on_hand if inv else 0 %}
+      <tr class="hover:bg-gray-50 {% if stock <= p.low_stock_threshold %}bg-red-50{% endif %}">
+        <td class="px-4 py-2.5">
+          {{ p.name }}
+          {% if stock <= p.low_stock_threshold %}<span class="text-xs text-red-500 ml-1">⚠️ Low</span>{% endif %}
+        </td>
+        <td class="px-3 py-2.5 text-right font-semibold">{{ stock }} {{ p.unit }}</td>
+        <td class="px-3 py-2.5 text-right">{{ currency }}{{ "%.2f"|format(p.purchase_price) }}</td>
+        <td class="px-3 py-2.5 text-right">{{ currency }}{{ "%.2f"|format(p.mrp) }}</td>
+        <td class="px-3 py-2.5 text-right font-semibold">{{ currency }}{{ "%.2f"|format(stock * p.purchase_price) }}</td>
+        <td class="px-3 py-2.5 text-right text-green-600">{{ currency }}{{ "%.2f"|format(stock * p.mrp) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

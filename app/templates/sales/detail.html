@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}{{ sale.bill_no }}{% endblock %}
+{% block page_title %}Invoice {{ sale.bill_no }}{% endblock %}
+
+{% block header_actions %}
+<a href="/sales/{{ sale.id }}/receipt" target="_blank" class="bg-primary-600 text-white text-sm px-4 py-1.5 rounded-lg hover:bg-primary-700">🖨️ Print Receipt</a>
+{% if not sale.is_return and user.role == 'admin' %}
+<button onclick="document.getElementById('return-modal').classList.remove('hidden')"
+        class="bg-red-50 text-red-600 border border-red-200 text-sm px-4 py-1.5 rounded-lg hover:bg-red-100">Return</button>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl">
+  {% if sale.is_return %}
+  <div class="mb-4 p-3 bg-red-50 border border-red-300 text-red-700 rounded text-sm font-semibold">
+    ↩️ This is a RETURN/REFUND bill
+  </div>
+  {% endif %}
+
+  <!-- Header -->
+  <div class="bg-white rounded-xl shadow p-5 mb-4 grid grid-cols-2 gap-4 text-sm">
+    <div>
+      <div class="text-gray-500 text-xs mb-1">SHOP</div>
+      <div class="font-semibold">{{ settings.get('shop_name', 'My Shop') }}</div>
+      <div class="text-gray-500 text-xs">{{ settings.get('shop_address', '') }}</div>
+      <div class="text-gray-500 text-xs">GSTIN: {{ settings.get('shop_gstin', '') }}</div>
+    </div>
+    <div class="text-right">
+      <div class="font-bold text-lg font-mono text-primary-700">{{ sale.bill_no }}</div>
+      <div class="text-gray-500 text-xs">{{ sale.sale_date.strftime('%d %B %Y, %H:%M') }}</div>
+      <div class="mt-1">Customer: <span class="font-medium">{{ sale.customer.name if sale.customer else 'Walk-in' }}</span></div>
+      <div>Payment: <span class="font-medium">{{ sale.payment_method|upper }}</span></div>
+    </div>
+  </div>
+
+  <!-- Items -->
+  <div class="bg-white rounded-xl shadow overflow-hidden mb-4">
+    <table class="w-full text-sm">
+      <thead class="bg-gray-50 text-xs text-gray-500 uppercase">
+        <tr>
+          <th class="px-4 py-2 text-left">Item</th>
+          <th class="px-3 py-2 text-right">Qty</th>
+          <th class="px-3 py-2 text-right">Price</th>
+          <th class="px-3 py-2 text-right">Disc</th>
+          <th class="px-3 py-2 text-right">Total</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-gray-50">
+        {% for item in sale.items %}
+        <tr>
+          <td class="px-4 py-2">{{ item.product.name if item.product else 'Unknown' }}</td>
+          <td class="px-3 py-2 text-right">{{ item.quantity }}</td>
+          <td class="px-3 py-2 text-right">₹{{ "%.2f"|format(item.unit_price) }}</td>
+          <td class="px-3 py-2 text-right {% if item.discount > 0 %}text-red-500{% endif %}">
+            {% if item.discount > 0 %}-₹{{ "%.2f"|format(item.discount) }}{% else %}—{% endif %}
+          </td>
+          <td class="px-3 py-2 text-right font-semibold">₹{{ "%.2f"|format(item.line_total) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Totals -->
+  <div class="bg-white rounded-xl shadow p-5">
+    <div class="space-y-2 text-sm max-w-xs ml-auto">
+      <div class="flex justify-between"><span class="text-gray-500">Subtotal</span><span>₹{{ "%.2f"|format(sale.subtotal) }}</span></div>
+      {% if sale.discount > 0 %}
+      <div class="flex justify-between"><span class="text-gray-500">Discount</span><span class="text-red-500">-₹{{ "%.2f"|format(sale.discount) }}</span></div>
+      {% endif %}
+      <div class="flex justify-between"><span class="text-gray-500">GST</span><span>₹{{ "%.2f"|format(sale.tax_total) }}</span></div>
+      <div class="flex justify-between font-bold text-base border-t pt-2">
+        <span>Total</span><span class="text-primary-700">₹{{ "%.2f"|format(sale.grand_total) }}</span>
+      </div>
+      <div class="flex justify-between text-gray-500"><span>Paid</span><span>₹{{ "%.2f"|format(sale.amount_paid) }}</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- Return modal -->
+<div id="return-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+  <div class="bg-white rounded-xl shadow-2xl p-6 max-w-sm w-full">
+    <h3 class="font-bold text-lg mb-3 text-red-600">Process Return</h3>
+    <p class="text-sm text-gray-600 mb-4">This will reverse the entire sale and restore inventory.</p>
+    <form method="post" action="/sales/{{ sale.id }}/return">
+      <div class="mb-4">
+        <label class="block text-sm text-gray-600 mb-1">Reason</label>
+        <input name="return_reason" value="Customer return"
+               class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none">
+      </div>
+      <div class="flex gap-3">
+        <button type="submit" class="flex-1 bg-red-600 text-white py-2 rounded-lg text-sm font-semibold hover:bg-red-700">
+          Confirm Return
+        </button>
+        <button type="button" onclick="document.getElementById('return-modal').classList.add('hidden')"
+                class="flex-1 border border-gray-300 py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50">
+          Cancel
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
