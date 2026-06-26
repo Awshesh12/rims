@@ -200,7 +200,7 @@ def run_seed(db):
             password_hash=_hash("cashier123"),
             role="cashier",
             is_active=True,
-            force_password_change=False,
+            force_password_change=True,
         ))
         db.flush()
 

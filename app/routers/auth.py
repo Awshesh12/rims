@@ -16,7 +16,9 @@ def _hash_password(plain: str) -> str:
 def _verify_password(plain: str, hashed: str) -> bool:
     return _bcrypt.checkpw(plain.encode(), hashed.encode())
 
-SECRET_KEY = os.getenv("SECRET_KEY", "dev-secret-key-change-me")
+SECRET_KEY = os.getenv("SECRET_KEY")
+if not SECRET_KEY:
+    raise RuntimeError("SECRET_KEY environment variable must be set")
 serializer = URLSafeTimedSerializer(SECRET_KEY)
 COOKIE_NAME = "rims_session"
 SESSION_MAX_AGE = 60 * 60 * 8  # 8 hours
@@ -137,10 +139,10 @@ async def change_password(
             {"request": request, "user": user, "error": "New passwords do not match"},
         )
 
-    if len(new_password) < 6:
+    if len(new_password) < 8:
         return templates.TemplateResponse(
             "change_password.html",
-            {"request": request, "user": user, "error": "Password must be at least 6 characters"},
+            {"request": request, "user": user, "error": "Password must be at least 8 characters"},
         )
 
     db_user = db.query(User).filter(User.id == user.id).first()
